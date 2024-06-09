@@ -1,0 +1,45 @@
+#!/bin/bash
+
+# Check for the existence of apt-file command
+if ! command -v apt-file &> /dev/null
+then
+    echo "apt-file could not be found, skipping apt-file commands."
+    APT_FILE_AVAILABLE=false
+else
+    APT_FILE_AVAILABLE=true
+fi
+
+# Function to gather package information
+gather_package_info() {
+    local pkg=$1
+    local temp_file=$(mktemp)
+
+    echo "## Information for package: $pkg" >> "$temp_file"
+    echo "" >> "$temp_file"
+
+    echo "### apt-cache show $pkg" >> "$temp_file"
+    apt-cache show "$pkg" >> "$temp_file" 2>&1
+    echo "" >> "$temp_file"
+
+    echo "### apt-get changelog $pkg" >> "$temp_file"
+    apt-get changelog "$pkg" >> "$temp_file" 2>&1
+    echo "" >> "$temp_file"
+
+    if [ "$APT_FILE_AVAILABLE" = true ]; then
+        echo "### apt-file show $pkg" >> "$temp_file"
+        apt-file show "$pkg" >> "$temp_file" 2>&1
+        echo "" >> "$temp_file"
+    fi
+
+    # Pass the temporary file to a pager
+    less "$temp_file"
+
+    # Clean up the temporary file
+    rm "$temp_file"
+}
+
+# Iterate over each command-line argument (package name)
+for pkg in "$@"; do
+    gather_package_info "$pkg"
+done
+
