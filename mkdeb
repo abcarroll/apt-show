@@ -1,0 +1,26 @@
+#!/bin/bash
+
+TARGET="apt-show-1.0"
+
+printf "Using work directory path: %s\n" "${TARGET}"
+printf "Using target file path: %s\n" "${TARGET}"
+
+# Directory structure
+mkdir -p "${TARGET}/usr/local/bin"
+mkdir -p "${TARGET}/etc/bash_completion.d"
+mkdir -p "${TARGET}/DEBIAN"
+
+cp apt-show "${TARGET}/usr/local/bin/"
+cp apt-show-completion "${TARGET}/etc/bash_completion.d/"
+
+# Debian Control File
+cp control "${TARGET}/DEBIAN/control"
+
+# Check Permissions
+chmod -R 0755 "${TARGET}"
+
+# Run dpkg...
+if dpkg-deb --build "${TARGET}" "${TARGET}"; then 
+  printf "dpkg-deb looks successful\n\n"
+fi
+
