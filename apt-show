@@ -1,48 +1,60 @@
-#!/bin/bash
+#!/usr/bin/env bash
+set -u
 
-# Check for the existence of apt-file command
-if ! command -v apt-file &> /dev/null
-then
-    echo "apt-file could not be found, skipping apt-file commands."
-    APT_FILE_AVAILABLE=false
-else
-    APT_FILE_AVAILABLE=true
-fi
-
-# Function to gather package information
-gather_package_info() {
-    local pkg=$1
-    local fifo_file=$(mktemp -u)
-    mkfifo "$fifo_file"
-    trap "rm -f $fifo_file" EXIT
-
-    {
-        echo "## Information for package: $pkg"
-        echo ""
-
-        echo "### apt-cache show $pkg"
-        apt-cache show "$pkg" 2>&1
-        echo ""
-
-        echo "### apt-get changelog $pkg"
-        apt-get changelog "$pkg" 2>&1
-        echo ""
-
-        if [ "$APT_FILE_AVAILABLE" = true ]; then
-            echo "### apt-file show $pkg"
-            apt-file show "$pkg" 2>&1
-            echo ""
-        fi
-    } > "$fifo_file" &
-    
-    # Pass the FIFO file to a pager
-    less -f "$fifo_file"
-    
-    # Clean up the FIFO file
-    rm "$fifo_file"
+usage() {
+    echo 'Usage: apt-show [--offline] [--no-pager] PACKAGE...'
+    echo '  --offline   Skip network changelogs and use installed file lists'
+    echo '  --no-pager  Write directly to stdout'
 }
 
-# Iterate over each command-line argument (package name)
-for pkg in "$@"; do
-    gather_package_info "$pkg"
+offline=false
+pager=true
+while (($#)); do
+    case $1 in
+        -h|--help) usage; exit 0 ;;
+        --offline) offline=true ;;
+        --no-pager) pager=false ;;
+        --) shift; break ;;
+        -*) usage >&2; exit 2 ;;
+        *) break ;;
+    esac
+    shift
 done
+(($#)) || { usage >&2; exit 2; }
+for pkg in "$@"; do
+    if [[ ! $pkg =~ ^[a-z0-9][a-z0-9.+-]*(:[a-z0-9-]+)?$ ]]; then
+        printf 'Invalid package name: %s\n' "$pkg" >&2
+        exit 2
+    fi
+done
+
+report() {
+    local pkg status=0
+    for pkg in "$@"; do
+        printf '\n## %s\n\n' "$pkg"
+        if ! apt-cache show "$pkg"; then
+            status=1
+            continue
+        fi
+        if ! $offline; then
+            printf '\n### Changelog\n'
+            PAGER=cat apt-get changelog "$pkg" || echo 'Changelog unavailable.' >&2
+        fi
+        if ! $offline && command -v apt-file >/dev/null; then
+            printf '\n### Repository files\n'
+            apt-file show "$pkg" && continue
+        fi
+        printf '\n### Installed files\n'
+        dpkg-query -L "$pkg" || echo 'No installed file list available.' >&2
+    done
+    return "$status"
+}
+
+if $pager && [[ -t 1 ]] && command -v less >/dev/null; then
+    report "$@" | less -FX
+    results=("${PIPESTATUS[@]}")
+    ((results[1] == 0)) || exit 1
+    ((results[0] == 141)) && exit 0
+    exit "${results[0]}"
+fi
+report "$@"

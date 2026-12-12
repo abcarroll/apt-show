@@ -1,26 +1,9 @@
-# Completion script for pkg_info.sh
-
-# List APT binary packages
-_pkg_info_packages()
-{
-    apt-cache --no-generate pkgnames "$cur" 2>/dev/null || :
-}
-
-_pkg_info()
-{
-    local cur prev words cword
-    _init_completion || return
-
-    # Handling options
+_apt_show() {
+    local cur=${COMP_WORDS[COMP_CWORD]}
     if [[ $cur == -* ]]; then
-        COMPREPLY=($(compgen -W '-h --help' -- "$cur"))
-        return
+        mapfile -t COMPREPLY < <(compgen -W '--help --offline --no-pager' -- "$cur")
+    else
+        mapfile -t COMPREPLY < <(apt-cache pkgnames "$cur" 2>/dev/null)
     fi
-
-    # Handle package name completion
-    COMPREPLY=($(_pkg_info_packages))
-} &&
-    complete -F _pkg_info pkg_info.sh
-
-# ex: filetype=sh
-
+}
+complete -F _apt_show apt-show

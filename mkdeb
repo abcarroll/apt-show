@@ -1,26 +1,11 @@
-#!/bin/bash
-
-TARGET="apt-show-1.0"
-
-printf "Using work directory path: %s\n" "${TARGET}"
-printf "Using target file path: %s\n" "${TARGET}"
-
-# Directory structure
-mkdir -p "${TARGET}/usr/local/bin"
-mkdir -p "${TARGET}/etc/bash_completion.d"
-mkdir -p "${TARGET}/DEBIAN"
-
-cp apt-show "${TARGET}/usr/local/bin/"
-cp apt-show-completion "${TARGET}/etc/bash_completion.d/"
-
-# Debian Control File
-cp control "${TARGET}/DEBIAN/control"
-
-# Check Permissions
-chmod -R 0755 "${TARGET}"
-
-# Run dpkg...
-if dpkg-deb --build "${TARGET}" "${TARGET}"; then 
-  printf "dpkg-deb looks successful\n\n"
-fi
-
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")"
+stage=$(mktemp -d)
+trap 'rm -rf "$stage"' EXIT
+chmod 755 "$stage"
+install -Dm644 control "$stage/DEBIAN/control"
+install -Dm755 apt-show "$stage/usr/bin/apt-show"
+install -Dm644 apt-show-completion "$stage/usr/share/bash-completion/completions/apt-show"
+version=$(awk '/^Version:/ { print $2 }' control)
+dpkg-deb --root-owner-group --build "$stage" "apt-show_${version}_all.deb"

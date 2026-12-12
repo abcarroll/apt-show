@@ -1,8 +1,10 @@
 Package: apt-show
-Version: 1.0
+Version: 1.1
 Section: utils
 Priority: optional
 Architecture: all
+Depends: bash, apt, dpkg
+Suggests: apt-file, less
 Maintainer: A.B. Carroll III <ben@hl9.net>
 Description: A script to show detailed information about APT packages incrementally.
  This package includes a script to display APT package details and a bash completion script.
